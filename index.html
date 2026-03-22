@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>WordWise — Daily Vocabulary Bot</title>
+
+<!-- PWA Meta Tags -->
+<meta name="application-name" content="WordWise">
+<meta name="description" content="Learn a new English vocabulary word every day with quizzes and memory tips.">
+<meta name="theme-color" content="#c9922a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="WordWise">
+
+<!-- PWA Manifest (inline as data URI so it works from a single file) -->
+<link rel="manifest" href="data:application/json,{
+  %22name%22:%22WordWise%20%E2%80%94%20Daily%20Vocabulary%22,
+  %22short_name%22:%22WordWise%22,
+  %22description%22:%22Learn%20a%20new%20English%20word%20every%20day%22,
+  %22start_url%22:%22.%22,
+  %22display%22:%22standalone%22,
+  %22background_color%22:%22%23f5f0e8%22,
+  %22theme_color%22:%22%23c9922a%22,
+  %22orientation%22:%22portrait%22,
+  %22icons%22:[{%22src%22:%22data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20512%20512'%3E%3Crect%20width='512'%20height='512'%20rx='80'%20fill='%23c9922a'/%3E%3Ctext%20x='256'%20y='340'%20text-anchor='middle'%20font-size='300'%20font-family='Georgia,serif'%20fill='%23fffdf8'%3EW%3C/text%3E%3C/svg%3E%22,%22sizes%22:%22512x512%22,%22type%22:%22image/svg+xml%22,%22purpose%22:%22any%20maskable%22}]
+}">
+
+<!-- Apple Touch Icon (inline SVG as base64) -->
+<link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9IjgwIiBmaWxsPSIjYzk5MjJhIi8+PHRleHQgeD0iMjU2IiB5PSIzNDAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMzAwIiBmb250LWZhbWlseT0iR2VvcmdpYSxzZXJpZiIgZmlsbD0iI2ZmZmRmOCI+Vzwv dGV4dD48L3N2Zz4=">
+
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1208;
+    --cream: #f5f0e8;
+    --warm: #f0e6d0;
+    --gold: #c9922a;
+    --rust: #b84c2b;
+    --sage: #4a6741;
+    --muted: #8a7d6b;
+    --card: #fffdf8;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--cream);
+    color: var(--ink);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    background-image:
+      radial-gradient(circle at 15% 20%, rgba(201,146,42,0.08) 0%, transparent 50%),
+      radial-gradient(circle at 85% 80%, rgba(184,76,43,0.07) 0%, transparent 50%);
+  }
+
+  .noise {
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 0;
+  }
+
+  .container {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+    position: relative; z-index: 1;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 48px;
+    padding-bottom: 24px;
+    border-bottom: 1.5px solid rgba(26,18,8,0.12);
+  }
+  .brand { display: flex; flex-direction: column; gap: 2px; }
+  .brand-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: var(--ink);
+  }
+  .brand-name span { color: var(--gold); }
+  .brand-sub {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    font-weight: 300;
+    color: var(--muted);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+  }
+  .date-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--warm);
+    border: 1px solid rgba(26,18,8,0.1);
+    padding: 6px 12px;
+    border-radius: 4px;
+    letter-spacing: 0.5px;
+  }
+
+  /* Controls */
+  .controls {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 32px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 10px 20px;
+    border-radius: 6px;
+    border: 1.5px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.2px;
+  }
+  .btn-primary {
+    background: var(--ink);
+    color: var(--cream);
+    border-color: var(--ink);
+  }
+  .btn-primary:hover { background: #2d2010; }
+  .btn-outline {
+    background: transparent;
+    color: var(--ink);
+    border-color: rgba(26,18,8,0.25);
+  }
+  .btn-outline:hover { border-color: var(--ink); background: var(--warm); }
+  .btn-gold {
+    background: var(--gold);
+    color: #fff;
+    border-color: var(--gold);
+  }
+  .btn-gold:hover { background: #b07e22; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* Difficulty pills */
+  .level-pills { display: flex; gap: 6px; align-items: center; margin-bottom: 28px; }
+  .pill {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 5px 12px;
+    border-radius: 99px;
+    border: 1.5px solid transparent;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .pill-label { font-size: 12px; color: var(--muted); margin-right: 4px; font-family: 'DM Sans', sans-serif; }
+  .pill[data-level="easy"] { border-color: var(--sage); color: var(--sage); }
+  .pill[data-level="easy"].active { background: var(--sage); color: #fff; }
+  .pill[data-level="medium"] { border-color: var(--gold); color: var(--gold); }
+  .pill[data-level="medium"].active { background: var(--gold); color: #fff; }
+  .pill[data-level="hard"] { border-color: var(--rust); color: var(--rust); }
+  .pill[data-level="hard"].active { background: var(--rust); color: #fff; }
+
+  /* Word Card */
+  .word-card {
+    background: var(--card);
+    border: 1.5px solid rgba(26,18,8,0.1);
+    border-radius: 12px;
+    padding: 36px 40px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 24px rgba(26,18,8,0.06), 0 1px 3px rgba(26,18,8,0.08);
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 0.4s, transform 0.4s;
+    position: relative;
+    overflow: hidden;
+  }
+  .word-card.visible { opacity: 1; transform: translateY(0); }
+  .word-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--gold), var(--rust));
+  }
+
+  .word-header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 4px; flex-wrap: wrap; }
+  .word-text {
+    font-family: 'Playfair Display', serif;
+    font-size: 38px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.1;
+  }
+  .word-phonetic {
+    font-family: 'DM Mono', monospace;
+    font-size: 15px;
+    color: var(--muted);
+    font-weight: 300;
+  }
+  .word-pos {
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-size: 14px;
+    color: var(--gold);
+    margin-bottom: 18px;
+  }
+  .word-definition {
+    font-size: 16px;
+    line-height: 1.75;
+    color: #3a2e1e;
+    margin-bottom: 22px;
+    font-weight: 300;
+  }
+  .word-example {
+    font-family: 'Playfair Display', serif;
+    font-style: italic;
+    font-size: 15px;
+    color: var(--muted);
+    padding-left: 18px;
+    border-left: 2px solid var(--gold);
+    line-height: 1.7;
+    margin-bottom: 22px;
+  }
+
+  .word-meta { display: flex; gap: 10px; flex-wrap: wrap; }
+  .meta-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 4px;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+  }
+  .tag-origin { background: rgba(201,146,42,0.1); color: var(--gold); }
+  .tag-synonyms { background: rgba(74,103,65,0.1); color: var(--sage); }
+  .tag-level { background: rgba(184,76,43,0.1); color: var(--rust); }
+
+  /* Synonyms */
+  .synonyms-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(26,18,8,0.08);
+  }
+  .synonym-chip {
+    font-size: 13px;
+    padding: 4px 12px;
+    background: var(--warm);
+    border-radius: 99px;
+    color: var(--ink);
+    border: 1px solid rgba(26,18,8,0.1);
+    font-weight: 400;
+  }
+
+  /* Quiz Card */
+  .quiz-card {
+    background: var(--card);
+    border: 1.5px solid rgba(26,18,8,0.1);
+    border-radius: 12px;
+    padding: 32px 40px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 24px rgba(26,18,8,0.06);
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 0.4s, transform 0.4s;
+  }
+  .quiz-card.visible { opacity: 1; transform: translateY(0); }
+  .quiz-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .quiz-question {
+    font-size: 16px;
+    font-weight: 400;
+    color: var(--ink);
+    margin-bottom: 20px;
+    line-height: 1.6;
+  }
+  .quiz-options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .quiz-option {
+    padding: 12px 16px;
+    border: 1.5px solid rgba(26,18,8,0.15);
+    border-radius: 8px;
+    background: transparent;
+    cursor: pointer;
+    text-align: left;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    transition: all 0.2s;
+    color: var(--ink);
+  }
+  .quiz-option:hover:not(:disabled) { border-color: var(--gold); background: rgba(201,146,42,0.05); }
+  .quiz-option.correct { border-color: var(--sage); background: rgba(74,103,65,0.1); color: var(--sage); font-weight: 500; }
+  .quiz-option.wrong { border-color: var(--rust); background: rgba(184,76,43,0.08); color: var(--rust); }
+  .quiz-feedback {
+    margin-top: 16px;
+    font-size: 14px;
+    font-weight: 500;
+    display: none;
+    animation: fadeIn 0.3s;
+  }
+  .quiz-feedback.show { display: block; }
+  .quiz-feedback.correct { color: var(--sage); }
+  .quiz-feedback.wrong { color: var(--rust); }
+
+  /* History sidebar concept — inline word list */
+  .history-section {
+    margin-top: 40px;
+    padding-top: 32px;
+    border-top: 1.5px solid rgba(26,18,8,0.1);
+  }
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    color: var(--ink);
+  }
+  .history-list { display: flex; flex-direction: column; gap: 8px; }
+  .history-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: var(--warm);
+    border-radius: 8px;
+    border: 1px solid rgba(26,18,8,0.08);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .history-item:hover { border-color: var(--gold); }
+  .history-word {
+    font-family: 'Playfair Display', serif;
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .history-def {
+    font-size: 13px;
+    color: var(--muted);
+    flex: 1;
+    margin-left: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .history-date {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    margin-left: 12px;
+    white-space: nowrap;
+  }
+
+  /* Loading state */
+  .loading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 32px 0;
+    color: var(--muted);
+    font-size: 14px;
+    font-family: 'DM Mono', monospace;
+  }
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2px solid rgba(26,18,8,0.1);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  .streak-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 28px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .streak-count {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--gold);
+  }
+  .streak-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: rgba(26,18,8,0.15);
+  }
+  .streak-dot.active { background: var(--gold); }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  @media (max-width: 540px) {
+    .word-text { font-size: 28px; }
+    .quiz-options { grid-template-columns: 1fr; }
+    .word-card, .quiz-card { padding: 24px 20px; }
+  }
+
+  /* Safe area for notched phones */
+  .container {
+    padding-left: max(24px, env(safe-area-inset-left));
+    padding-right: max(24px, env(safe-area-inset-right));
+    padding-bottom: max(80px, calc(80px + env(safe-area-inset-bottom)));
+  }
+
+  /* Install banner */
+  #installBanner {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: var(--ink);
+    color: var(--cream);
+    padding: 16px 20px calc(16px + env(safe-area-inset-bottom));
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    z-index: 100;
+    box-shadow: 0 -4px 24px rgba(0,0,0,0.2);
+    transform: translateY(100%);
+    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  #installBanner.show { transform: translateY(0); }
+  .install-icon { font-size: 28px; flex-shrink: 0; }
+  .install-text { flex: 1; }
+  .install-text strong { display: block; font-size: 14px; margin-bottom: 2px; }
+  .install-text span { font-size: 12px; color: rgba(245,240,232,0.6); font-family: 'DM Mono', monospace; }
+  .install-actions { display: flex; gap: 8px; flex-shrink: 0; }
+  .btn-install {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px; font-weight: 600;
+    padding: 9px 18px; border-radius: 6px;
+    border: none; cursor: pointer;
+    background: var(--gold); color: #fff;
+    transition: background 0.2s;
+  }
+  .btn-install:hover { background: #b07e22; }
+  .btn-dismiss {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 12px; padding: 9px 14px;
+    border-radius: 6px;
+    border: 1.5px solid rgba(245,240,232,0.2);
+    background: transparent; color: rgba(245,240,232,0.6);
+    cursor: pointer;
+  }
+
+  /* iOS tip */
+  #iosTip {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: var(--ink); color: var(--cream);
+    padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+    z-index: 100;
+    box-shadow: 0 -4px 24px rgba(0,0,0,0.2);
+    transform: translateY(100%);
+    transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    text-align: center;
+  }
+  #iosTip.show { transform: translateY(0); }
+  #iosTip p { font-size: 14px; line-height: 1.6; margin-bottom: 12px; }
+  .tip-steps { display: flex; justify-content: center; gap: 6px; align-items: center; font-size: 13px; color: rgba(245,240,232,0.7); flex-wrap: wrap; }
+  .tip-steps strong { color: var(--gold); }
+  .close-tip { margin-top: 14px; background: none; border: 1px solid rgba(245,240,232,0.2); color: rgba(245,240,232,0.6); font-size: 12px; padding: 7px 16px; border-radius: 4px; cursor: pointer; font-family: 'DM Sans', sans-serif; }
+</style>
+</head>
+<body>
+<div class="noise"></div>
+<div class="container">
+
+  <header>
+    <div class="brand">
+      <div class="brand-name">Word<span>Wise</span></div>
+      <div class="brand-sub">Daily Vocabulary Bot</div>
+    </div>
+    <div class="date-badge" id="dateBadge">—</div>
+  </header>
+
+  <!-- Streak -->
+  <div class="streak-bar">
+    <span class="streak-count" id="streakCount">0</span>
+    <span>day streak</span>
+    <div style="display:flex;gap:4px;margin-left:8px;" id="streakDots"></div>
+  </div>
+
+  <!-- Level pills -->
+  <div class="level-pills">
+    <span class="pill-label">Level:</span>
+    <div class="pill active" data-level="easy" onclick="setLevel('easy')">Easy</div>
+    <div class="pill" data-level="medium" onclick="setLevel('medium')">Medium</div>
+    <div class="pill" data-level="hard" onclick="setLevel('hard')">Hard</div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <button class="btn btn-primary" onclick="fetchWord()" id="generateBtn">✦ Get Today's Word</button>
+    <button class="btn btn-outline" onclick="fetchWord(true)" id="randomBtn">↻ Random Word</button>
+    <button class="btn btn-gold" onclick="showQuiz()" id="quizBtn" disabled>Take Quiz</button>
+  </div>
+
+  <!-- Word display -->
+  <div id="loadingState" style="display:none">
+    <div class="loading"><div class="spinner"></div>Fetching your word...</div>
+  </div>
+
+  <div class="word-card" id="wordCard"></div>
+  <div class="quiz-card" id="quizCard"></div>
+
+  <!-- History -->
+  <div class="history-section" id="historySection" style="display:none">
+    <div class="section-title">Your Word History</div>
+    <div class="history-list" id="historyList"></div>
+  </div>
+
+</div>
+
+<script>
+const VOCAB = {
+  easy: [
+    { word: "Eloquent", phonetic: "/ˈel.ə.kwənt/", pos: "adjective", def: "Fluent or persuasive in speaking or writing; expressing ideas clearly and effectively.", example: "She gave an eloquent speech that moved the entire audience to tears.", origin: "Latin", synonyms: ["articulate", "fluent", "expressive", "persuasive"] },
+    { word: "Candid", phonetic: "/ˈkæn.dɪd/", pos: "adjective", def: "Truthful and straightforward; frank, especially about something unpleasant.", example: "He was candid about the challenges ahead, which earned him everyone's respect.", origin: "Latin", synonyms: ["frank", "honest", "forthright", "direct"] },
+    { word: "Diligent", phonetic: "/ˈdɪl.ɪ.dʒənt/", pos: "adjective", def: "Having or showing care and conscientiousness in one's work or duties.", example: "A diligent student, she reviewed her notes every evening without fail.", origin: "Latin", synonyms: ["hardworking", "assiduous", "industrious", "thorough"] },
+    { word: "Serene", phonetic: "/sɪˈriːn/", pos: "adjective", def: "Calm, peaceful, and untroubled; tranquil.", example: "The serene lake reflected the mountains perfectly in the early morning light.", origin: "Latin", synonyms: ["tranquil", "peaceful", "calm", "placid"] },
+    { word: "Vivid", phonetic: "/ˈvɪv.ɪd/", pos: "adjective", def: "Producing powerful feelings or strong, clear images in the mind; intensely bright.", example: "She had a vivid memory of the day she first arrived in the city.", origin: "Latin", synonyms: ["vibrant", "striking", "graphic", "bold"] },
+    { word: "Tenacious", phonetic: "/tɪˈneɪ.ʃəs/", pos: "adjective", def: "Holding firmly to something; not giving up easily; persistent.", example: "Despite every setback, he remained tenacious in pursuing his dream.", origin: "Latin", synonyms: ["persistent", "determined", "resolute", "stubborn"] },
+    { word: "Empathy", phonetic: "/ˈem.pə.θi/", pos: "noun", def: "The ability to understand and share the feelings of another person.", example: "Her natural empathy made her an exceptional counsellor and listener.", origin: "Greek", synonyms: ["compassion", "understanding", "sympathy", "sensitivity"] },
+  ],
+  medium: [
+    { word: "Ephemeral", phonetic: "/ɪˈfem.ər.əl/", pos: "adjective", def: "Lasting for a very short time; transitory.", example: "Social media trends are ephemeral — what is viral today is forgotten tomorrow.", origin: "Greek", synonyms: ["transient", "fleeting", "momentary", "transitory"] },
+    { word: "Loquacious", phonetic: "/ləˈkweɪ.ʃəs/", pos: "adjective", def: "Tending to talk a great deal; excessively talkative.", example: "Her loquacious nature made silences feel uncomfortable in any room she entered.", origin: "Latin", synonyms: ["talkative", "garrulous", "verbose", "chatty"] },
+    { word: "Perspicacious", phonetic: "/ˌpɜː.spɪˈkeɪ.ʃəs/", pos: "adjective", def: "Having a ready insight into and understanding of things; sharply perceptive.", example: "The perspicacious investor spotted the opportunity before the rest of the market did.", origin: "Latin", synonyms: ["perceptive", "astute", "shrewd", "discerning"] },
+    { word: "Sanguine", phonetic: "/ˈsæŋ.ɡwɪn/", pos: "adjective", def: "Optimistic or positive, especially in a difficult situation.", example: "Despite the grim forecasts, the team remained sanguine about their chances of success.", origin: "Latin", synonyms: ["optimistic", "positive", "hopeful", "confident"] },
+    { word: "Equanimity", phonetic: "/ˌek.wəˈnɪm.ɪ.ti/", pos: "noun", def: "Mental calmness, especially in a difficult situation; composure.", example: "She faced the diagnosis with remarkable equanimity, focusing on what she could control.", origin: "Latin", synonyms: ["composure", "serenity", "poise", "calm"] },
+    { word: "Mellifluous", phonetic: "/meˈlɪf.lu.əs/", pos: "adjective", def: "Sweet or musical; pleasant to hear; having a smooth, rich flow.", example: "The mellifluous voice of the singer seemed to fill every corner of the hall.", origin: "Latin", synonyms: ["melodious", "dulcet", "harmonious", "lyrical"] },
+    { word: "Propitious", phonetic: "/prəˈpɪʃ.əs/", pos: "adjective", def: "Giving or indicating a good chance of success; favourable.", example: "The calm weather was propitious for the launch of the new vessel.", origin: "Latin", synonyms: ["favourable", "auspicious", "promising", "fortunate"] },
+  ],
+  hard: [
+    { word: "Defenestration", phonetic: "/dɪˌfen.ɪˈstreɪ.ʃən/", pos: "noun", def: "The action of throwing someone out of a window; also used humorously for being dismissed from a position.", example: "The CEO's sudden defenestration shocked the company's board and shareholders alike.", origin: "Latin (fenestra: window)", synonyms: ["ejection", "dismissal", "ousting", "expulsion"] },
+    { word: "Solipsism", phonetic: "/ˈsɒl.ɪp.sɪ.z(ə)m/", pos: "noun", def: "The philosophical view that only one's own mind is certain to exist; extreme self-centredness.", example: "His solipsism meant he rarely considered how his decisions affected those around him.", origin: "Latin", synonyms: ["egocentrism", "narcissism", "self-absorption"] },
+    { word: "Sesquipedalian", phonetic: "/ˌses.kwɪ.pɪˈdeɪ.li.ən/", pos: "adjective", def: "Given to using long words; characterised by long words.", example: "His sesquipedalian prose exhausted readers who simply wanted a clear answer.", origin: "Latin (sesquipedalis: a foot-and-a-half long)", synonyms: ["verbose", "polysyllabic", "long-winded", "wordy"] },
+    { word: "Apricity", phonetic: "/əˈprɪs.ɪ.ti/", pos: "noun", def: "The warmth of the sun in winter; the pleasant feeling of sunshine on a cold day.", example: "She sat by the window, enjoying the apricity on a crisp January afternoon.", origin: "Latin (apricus: sunny)", synonyms: ["warmth", "insolation", "sunshine"] },
+    { word: "Vellichor", phonetic: "/ˈvel.ɪ.kɔːr/", pos: "noun", def: "The strange wistfulness of used bookshops, which are somehow both comforting and melancholy.", example: "Walking through the old shop, she was overcome with vellichor and lingered for hours.", origin: "Neologism (The Dictionary of Obscure Sorrows)", synonyms: ["nostalgia", "wistfulness", "melancholy", "reverie"] },
+    { word: "Petrichor", phonetic: "/ˈpet.rɪ.kɔːr/", pos: "noun", def: "A pleasant smell that frequently accompanies the first rain after a long period of warm, dry weather.", example: "The petrichor after the monsoon broke the heat was intoxicating and deeply familiar.", origin: "Greek (petra: stone + ichor: the fluid of the gods)", synonyms: ["earthen scent", "rain smell", "geosmin"] },
+    { word: "Hiraeth", phonetic: "/ˈhɪər.aɪθ/", pos: "noun", def: "A homesickness for a home to which you cannot return, or that never was; a nostalgia tinged with grief.", example: "Living abroad for decades left him with a deep hiraeth for a childhood that had long since passed.", origin: "Welsh", synonyms: ["nostalgia", "longing", "yearning", "homesickness"] },
+  ]
+};
+
+let currentLevel = 'easy';
+let currentWord = null;
+let history = JSON.parse(localStorage.getItem('ww_history') || '[]');
+let streak = parseInt(localStorage.getItem('ww_streak') || '0');
+let lastDate = localStorage.getItem('ww_lastdate') || '';
+const today = new Date().toLocaleDateString('en-IN', { day:'numeric', month:'long', year:'numeric' });
+
+// Init
+document.getElementById('dateBadge').textContent = today;
+updateStreak();
+renderHistory();
+
+function updateStreak() {
+  const todayKey = new Date().toDateString();
+  if (lastDate !== todayKey && history.length > 0) {
+    // Check if last activity was yesterday
+    const yesterday = new Date(); yesterday.setDate(yesterday.getDate()-1);
+    if (lastDate === yesterday.toDateString()) streak++;
+    else if (lastDate !== todayKey) streak = 1;
+  }
+  document.getElementById('streakCount').textContent = streak;
+  const dots = document.getElementById('streakDots');
+  dots.innerHTML = Array.from({length:7}, (_,i) => `<div class="streak-dot ${i < (streak % 7) ? 'active' : ''}"></div>`).join('');
+}
+
+function setLevel(level) {
+  currentLevel = level;
+  document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  document.querySelector(`.pill[data-level="${level}"]`).classList.add('active');
+}
+
+async function fetchWord(random = false) {
+  document.getElementById('generateBtn').disabled = true;
+  document.getElementById('randomBtn').disabled = true;
+  document.getElementById('quizBtn').disabled = true;
+  document.getElementById('loadingState').style.display = 'flex';
+
+  const card = document.getElementById('wordCard');
+  const quiz = document.getElementById('quizCard');
+  card.classList.remove('visible');
+  quiz.classList.remove('visible');
+  card.innerHTML = '';
+  quiz.innerHTML = '';
+
+  try {
+    const pool = VOCAB[currentLevel];
+    // Use date seed for "daily" word, random otherwise
+    let idx;
+    if (random) {
+      do { idx = Math.floor(Math.random() * pool.length); }
+      while (currentWord && pool[idx].word === currentWord.word && pool.length > 1);
+    } else {
+      const dayNum = Math.floor(Date.now() / 86400000);
+      idx = dayNum % pool.length;
+    }
+
+    // Simulate slight delay
+    await new Promise(r => setTimeout(r, 600));
+
+    currentWord = pool[idx];
+
+    // Try to enrich with AI
+    const enriched = await enrichWithAI(currentWord);
+    if (enriched) {
+      currentWord = { ...currentWord, ...enriched };
+    }
+
+    renderWord(currentWord);
+    saveToHistory(currentWord);
+    renderHistory();
+
+    // Update streak
+    const todayKey = new Date().toDateString();
+    if (lastDate !== todayKey) {
+      const yesterday = new Date(); yesterday.setDate(yesterday.getDate()-1);
+      if (!lastDate || lastDate === yesterday.toDateString()) streak = Math.max(1, streak + (lastDate === yesterday.toDateString() ? 1 : 0)) || 1;
+      else streak = 1;
+      localStorage.setItem('ww_streak', streak);
+      localStorage.setItem('ww_lastdate', todayKey);
+      lastDate = todayKey;
+      updateStreak();
+    }
+
+  } catch(e) {
+    renderWord(currentWord || VOCAB[currentLevel][0]);
+  }
+
+  document.getElementById('loadingState').style.display = 'none';
+  document.getElementById('generateBtn').disabled = false;
+  document.getElementById('randomBtn').disabled = false;
+  document.getElementById('quizBtn').disabled = false;
+}
+
+async function enrichWithAI(wordData) {
+  try {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1000,
+        messages: [{
+          role: "user",
+          content: `For the English vocabulary word "${wordData.word}", provide a fresh, vivid example sentence and an interesting memory tip or mnemonic. Respond ONLY in JSON with keys: "example" (a compelling, modern example sentence) and "tip" (a memorable trick or interesting fact to remember this word). No preamble, no markdown.`
+        }]
+      })
+    });
+    const data = await res.json();
+    const text = data.content?.[0]?.text || '';
+    return JSON.parse(text.replace(/```json|```/g,'').trim());
+  } catch { return null; }
+}
+
+function renderWord(w) {
+  const card = document.getElementById('wordCard');
+  card.innerHTML = `
+    <div class="word-header">
+      <div class="word-text">${w.word}</div>
+      <div class="word-phonetic">${w.phonetic}</div>
+    </div>
+    <div class="word-pos">${w.pos}</div>
+    <div class="word-definition">${w.def}</div>
+    <div class="word-example">"${w.example}"</div>
+    ${w.tip ? `<div style="font-size:13px;color:var(--sage);background:rgba(74,103,65,0.07);padding:10px 14px;border-radius:6px;margin-bottom:18px;"><strong>💡 Memory tip:</strong> ${w.tip}</div>` : ''}
+    <div class="word-meta">
+      <span class="meta-tag tag-origin">🌍 ${w.origin}</span>
+      <span class="meta-tag tag-level">📊 ${currentLevel}</span>
+    </div>
+    ${w.synonyms?.length ? `<div class="synonyms-row">${w.synonyms.map(s => `<span class="synonym-chip">${s}</span>`).join('')}</div>` : ''}
+  `;
+  requestAnimationFrame(() => card.classList.add('visible'));
+}
+
+function showQuiz() {
+  if (!currentWord) return;
+  const card = document.getElementById('quizCard');
+  card.classList.remove('visible');
+  card.innerHTML = '';
+
+  // Build 4 options: 1 correct + 3 from same level
+  const pool = VOCAB[currentLevel];
+  const others = pool.filter(w => w.word !== currentWord.word);
+  const shuffled = others.sort(() => Math.random() - 0.5).slice(0, 3);
+  const options = [...shuffled.map(w => w.def), currentWord.def].sort(() => Math.random() - 0.5);
+
+  card.innerHTML = `
+    <div class="quiz-label">✦ Quick Quiz</div>
+    <div class="quiz-question">Which of the following best defines <strong>${currentWord.word}</strong>?</div>
+    <div class="quiz-options">
+      ${options.map((opt, i) => `<button class="quiz-option" onclick="checkAnswer(this, ${opt === currentWord.def})">${opt}</button>`).join('')}
+    </div>
+    <div class="quiz-feedback" id="quizFeedback"></div>
+  `;
+  requestAnimationFrame(() => card.classList.add('visible'));
+  card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function checkAnswer(btn, correct) {
+  const options = document.querySelectorAll('.quiz-option');
+  options.forEach(o => o.disabled = true);
+  const feedback = document.getElementById('quizFeedback');
+
+  if (correct) {
+    btn.classList.add('correct');
+    feedback.textContent = '✓ Correct! You clearly know your words.';
+    feedback.className = 'quiz-feedback show correct';
+  } else {
+    btn.classList.add('wrong');
+    options.forEach(o => { if (o.textContent === currentWord.def) o.classList.add('correct'); });
+    feedback.textContent = `✗ Not quite. The correct definition is highlighted above.`;
+    feedback.className = 'quiz-feedback show wrong';
+  }
+}
+
+function saveToHistory(w) {
+  const entry = { word: w.word, def: w.def.substring(0,60) + '...', date: new Date().toLocaleDateString('en-IN', { day:'numeric', month:'short' }), level: currentLevel };
+  const exists = history.findIndex(h => h.word === w.word);
+  if (exists >= 0) history.splice(exists, 1);
+  history.unshift(entry);
+  if (history.length > 20) history = history.slice(0, 20);
+  localStorage.setItem('ww_history', JSON.stringify(history));
+}
+
+function renderHistory() {
+  if (!history.length) return;
+  document.getElementById('historySection').style.display = 'block';
+  const list = document.getElementById('historyList');
+  list.innerHTML = history.slice(0, 8).map(h => `
+    <div class="history-item" onclick="lookupWord('${h.word}')">
+      <div class="history-word">${h.word}</div>
+      <div class="history-def">${h.def}</div>
+      <div class="history-date">${h.date}</div>
+    </div>
+  `).join('');
+}
+
+function lookupWord(word) {
+  const allWords = [...VOCAB.easy, ...VOCAB.medium, ...VOCAB.hard];
+  const found = allWords.find(w => w.word === word);
+  if (found) {
+    // Detect level
+    if (VOCAB.easy.find(w => w.word === word)) currentLevel = 'easy';
+    else if (VOCAB.medium.find(w => w.word === word)) currentLevel = 'medium';
+    else currentLevel = 'hard';
+    document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+    document.querySelector(`.pill[data-level="${currentLevel}"]`).classList.add('active');
+    currentWord = found;
+    renderWord(found);
+    document.getElementById('quizBtn').disabled = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+
+// Auto-load today's word
+fetchWord();
+
+// ── PWA Install Logic ──────────────────────────────────────
+let deferredPrompt = null;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isInStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+const dismissed = localStorage.getItem('ww_install_dismissed');
+
+// Android / Chrome: capture beforeinstallprompt
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  if (!dismissed && !isInStandalone) {
+    setTimeout(() => document.getElementById('installBanner').classList.add('show'), 2500);
+  }
+});
+
+// iOS: show manual tip
+if (isIOS && !isInStandalone && !dismissed) {
+  setTimeout(() => document.getElementById('iosTip').classList.add('show'), 2500);
+}
+
+function installApp() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(() => {
+      deferredPrompt = null;
+      document.getElementById('installBanner').classList.remove('show');
+    });
+  }
+}
+
+function dismissBanner() {
+  document.getElementById('installBanner').classList.remove('show');
+  localStorage.setItem('ww_install_dismissed', '1');
+}
+
+function dismissIosTip() {
+  document.getElementById('iosTip').classList.remove('show');
+  localStorage.setItem('ww_install_dismissed', '1');
+}
+
+// Service Worker for offline support
+if ('serviceWorker' in navigator) {
+  const swCode = `
+    const CACHE = 'wordwise-v1';
+    const ASSETS = [location.href];
+    self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS))));
+    self.addEventListener('fetch', e => e.respondWith(
+      caches.match(e.request).then(r => r || fetch(e.request).catch(() => caches.match(e.request)))
+    ));
+  `;
+  const blob = new Blob([swCode], { type: 'application/javascript' });
+  const swUrl = URL.createObjectURL(blob);
+  navigator.serviceWorker.register(swUrl).catch(() => {});
+}
+</script>
+
+<!-- Android/Chrome install banner -->
+<div id="installBanner">
+  <div class="install-icon">📖</div>
+  <div class="install-text">
+    <strong>Add WordWise to Home Screen</strong>
+    <span>Learn a word daily, like a native app</span>
+  </div>
+  <div class="install-actions">
+    <button class="btn-install" onclick="installApp()">Install</button>
+    <button class="btn-dismiss" onclick="dismissBanner()">Not now</button>
+  </div>
+</div>
+
+<!-- iOS install tip -->
+<div id="iosTip">
+  <p>📖 <strong>Add WordWise to your Home Screen</strong></p>
+  <div class="tip-steps">
+    <span>Tap</span>
+    <strong>Share ⬆</strong>
+    <span>→ then</span>
+    <strong>Add to Home Screen</strong>
+  </div>
+  <button class="close-tip" onclick="dismissIosTip()">Got it</button>
+</div>
+
+</body>
+</html>
